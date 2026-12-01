@@ -1,104 +1,159 @@
 # CIFRA
 
-CIFRA is a Croatian daily price-guessing game built with React, TypeScript and Vite.
+CIFRA is a Croatian daily price-guessing game built with React, TypeScript, Vite and Supabase.
 
 ## Development
 
 ```bash
 npm install
 npm run dev
-```
-
-## Production build
-
-```bash
+npm run lint
+npm test
 npm run build
-npm run preview
 ```
 
-## Question database
+The browser app contains no question or correct-price dataset. Guests use Supabase Anonymous Auth and the same Zagreb-dated challenge, timed RPCs, scoring and result storage as registered players. Gameplay requires a connection; local storage is a recovery cache, not an authority for questions, answers, timing or results.
 
-Illustrative questions are maintained in `src/data/questions.ts`. Replace demo prices with verified sources before publishing an official challenge.
-Guest question rotation is based on that browser's saved history, so guest progress and exact question assignments are device-local. Authenticated daily assignments come from the shared Supabase challenge.
+## Supabase setup
 
-## Optional Supabase account and result sync
-
-Guest play remains available without Supabase. Email accounts synchronize completed results and streaks across devices. The app does not use a Supabase service-role key or a database password in the browser. The existing question prices are seeded as illustrative demo data, not verified prices.
-
-### Configure a local app
-
-1. Create a Supabase project. In its Dashboard, copy the **Project URL** from **Project Settings → API** and the **publishable key** from **Project Settings → API Keys** (or the project's Connect/API details page).
-2. Copy `.env.example` to `.env.local` in the project root and replace both placeholders:
+1. Copy `.env.example` to `.env.local` and add the browser-safe Project URL and publishable key:
 
    ```dotenv
    VITE_SUPABASE_URL=https://your-project-ref.supabase.co
-   VITE_SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
+   VITE_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
    ```
 
-   These are browser-safe project settings. Never use a database password, secret API key, or `service_role` key in a `VITE_` variable. `.env.local` is ignored by Git.
-3. In Supabase **Authentication → Providers → Email**, enable email/password sign-in. Email confirmation is recommended; if enabled, users must confirm their address before they can sign in.
-4. In **Authentication → URL Configuration**, set the Site URL to the deployed CIFRA URL. Add exact callback URLs to the Redirect URLs allowlist, including `http://localhost:5173/` for local development and `https://cifra-52e.pages.dev/` for production. Add the corresponding URL for any custom production domain. The app builds the callback URL from the current origin and targets `/`, so it does not hardcode a development or production host.
-5. In **SQL Editor**, apply the migrations in the staged order below. For a fresh project, run [`20261123120000_phase2_auth_and_game_results.sql`](./supabase/migrations/20261123120000_phase2_auth_and_game_results.sql), then [`20261123131400_fix_rpc_output_column_ambiguity.sql`](./supabase/migrations/20261123131400_fix_rpc_output_column_ambiguity.sql), then Stage A, [`20261124100000_stability_and_question_rotation.sql`](./supabase/migrations/20261124100000_stability_and_question_rotation.sql). If Phase 2 is already installed, do not rerun its migrations; run only Stage A. Do **not** run Stage C yet. These files are not run automatically by the app.
-6. Restart the Vite server after editing `.env.local`:
+   Never put a database password, secret API key or `service_role` key in a `VITE_` variable.
+2. Enable Anonymous Sign-Ins and Email/Password in Supabase Auth. Configure the Site URL and exact redirect URLs for localhost and deployed origins.
+3. Cloudflare Turnstile and additional anonymous-account abuse controls are deferred for the current personal-project scope. This client does not send a CAPTCHA token; do not enable a CAPTCHA-required Supabase Auth policy until the matching client flow exists. Anonymous-account retention remains an operator responsibility; no scheduled cleanup is implemented.
+4. On a fresh project, apply migrations in timestamp order: Phase 2, its `20261123131400` RPC hotfix, Phase 1 stability/sequential-result migrations (`20261124100000`, `20261124110000`, `20261124120000`), Phase 3 timed gameplay migrations (`20261125100000`, `20261125110000`), Phase 4 migrations [`20261128100000_phase4_secure_guest_gameplay.sql`](./supabase/migrations/20261128100000_phase4_secure_guest_gameplay.sql) and [`20261128110000_phase4_completion_timestamp_fix.sql`](./supabase/migrations/20261128110000_phase4_completion_timestamp_fix.sql), then Phase 5.11 and Phase 5.12 migrations [`20261201120000_phase5_11_profile_and_storefront_lock.sql`](./supabase/migrations/20261201120000_phase5_11_profile_and_storefront_lock.sql) and [`20261201130000_phase5_12_relax_verified_question_metadata.sql`](./supabase/migrations/20261201130000_phase5_12_relax_verified_question_metadata.sql). For a database that already has Phase 3 but not Phase 4, apply both Phase 4 migrations once, in order, before later migrations. Never modify/re-run an already-applied migration. Migrations are not run by the app or build.
 
-   ```bash
-   npm run dev
+### Phase 4 and Phase 5.12 question source and cutover
+
+Phase 4 replaces the browser bundle's legacy question data with a single server-side daily challenge. The migration defaults `gameplay_settings.question_source_mode` to `demo` for compatibility and creates no category freshness policies. It requires active, unverified demo rows in that mode. For verified mode, questions must be active, non-demo, marked verified, have a nonblank source name, use a supported non-illustrative price type, and have a positive EUR price. Source URLs are optional; any non-NULL URL must be a valid HTTP(S) URL. Verification dates are optional; when present, they must not be in the future, and a positive `max_age_days` policy must exist for that category and the date must be within its freshness window. Undated questions are owner-attested and cannot be freshness-checked. If fewer than five eligible questions exist overall, publication fails with `verified_questions_unavailable`; having fewer than five eligible categories is allowed and remaining slots are filled from other eligible questions. An already-published daily challenge is not replaced when the mode changes; configure verified mode before that date's challenge is first published, or wait for the next daily challenge. A database `verified` flag is metadata, not proof that a price has been independently verified.
+
+The optional URL/date policy takes effect only after the forward-only Phase 5.12 migration is applied; the original Phase 4 selector required both fields. Phase 5.12 replaces only `get_today_challenge()` and does not fabricate metadata, edit questions, reselect an already-published challenge or alter historical results. The new selection policy is used when the next unpublished Europe/Zagreb daily challenge is generated.
+
+The project owner reports that all 220 real question prices have been manually verified; the database count and flags have not been independently queried here. The test project also has 51 reported inactive legacy demos and a manually changed price-type constraint. The Phase 4 migration adds `average` and `advertised-minimum` to the allowed price types. It does not activate, delete or rewrite question rows, nor does it set category freshness periods. The 51 legacy rows should remain archived/inactive while historical `challenge_questions.question_id` references may depend on them.
+
+Schedule the Phase 4 database migration and frontend rollout together at a Europe/Zagreb day boundary. The migration enables timed gameplay and revokes direct execution of legacy and raw timed RPCs; an older frontend will no longer be able to play once the migration commits. A challenge created before the cutover keeps its old snapshots, so avoid a mid-day rollout. The migration does not change completed historical results. New challenge rows snapshot question text, source metadata, verification information, price type and answer price. Legacy nullable snapshots continue to fall back to their referenced question row for historical display.
+
+The forward-only completion timestamp fix uses `clock_timestamp()` as the default for new result rows and captures it explicitly in timed finalization. Historical timestamps and timestamps returned by duplicate finalization requests remain unchanged.
+
+### Guest identity and account transitions
+
+- A persisted anonymous Supabase session gives each guest a server identity. Anonymous users execute the Phase 4 wrappers as the `authenticated` database role; they do not receive direct table access.
+- The browser stores a random claim credential (claim ID, bearer token and expiry) in local storage; the database stores only token hashes. Credentials expire after 30 days and rotate within 7 days of expiry. Rotation revokes the old token but keeps the same claim ID and daily reservation. Account changes require a single-use, ten-minute server handoff authorized by the current identity. Credentials can be revoked server-side; logout does not revoke them or clear the daily reservation.
+- A recorded reveal timestamp stays with the browser/day reservation even when it is mapped to another account's attempt. If that account has an unfinished attempt, it remains intact and its separate competitive-disqualification flag is set; an already-completed account result is never overwritten. Eligibility remains immutable. Future leaderboard queries must require both `leaderboard_eligible` and `not competitive_disqualified`.
+- Clearing site storage, private browsing, a different device, or a separate browser profile can lose or bypass this browser-level link; Anonymous Auth alone cannot prove that two different identities or devices are the same person. A stolen bearer credential or active same-origin script can still replay it until expiry/revocation. This is browser-level friction, not person-level replay prevention.
+- Creating an account from a guest session uses Supabase `updateUser` to upgrade the same UID where supported. The existing attempt and active deadline are preserved. Eligibility is fixed when the server creates an attempt, so upgrading after starting remains ineligible for a future leaderboard.
+- Logging into an existing account in the same browser transfers an anonymous attempt/result only if that account has no attempt/result for that challenge. An existing account result or attempt is never overwritten; it is selected instead. If a revealed guest price could inform an existing unfinished account attempt, that attempt is preserved but permanently competitively disqualified. A claim held by another permanent account is rejected unless an authorized handoff proves the transition. Signing out does not clear the browser claim.
+- Eligibility flags are stored and immutable on attempts/results, but no leaderboard exists yet. The future rule is that only identities already permanent when starting are eligible. Server-side eligibility is not proof against automation or multiple accounts.
+- Anonymous accounts persist in Supabase. Configure retention/cleanup deliberately; deleting them can also delete associated progress unless retention is designed to preserve required records.
+
+### Local and manual verification
+
+Run local checks with `npm.cmd run lint`, `npm.cmd test`, `npm.cmd run build`, and `git diff --check`.
+
+### Phase 4 verification status
+
+The project owner reports these `cifra-test` checks passed: all 10 manual browser scenarios; the [`phase4_secure_guest_gameplay.sql`](./supabase/tests/phase4_secure_guest_gameplay.sql) regression; seven database diagnostic checks; and result/statistics and streak consistency checks. The SQL regression uses disposable Auth users and rolls back its writes. These project results are operator-reported, not independently rerun during this source review.
+
+Local validation for this source update: `npm.cmd run lint`, `npm.cmd test` (18/18), `npm.cmd run build`, and `git diff --check`.
+
+**Deferred—not passed:** separate two-session PostgreSQL concurrency testing; Cloudflare Turnstile integration; and advanced anonymous-account abuse prevention. The sequential SQL regression does not prove concurrent behavior. Browser-level claims remain a best-effort same-browser control, not person/device replay prevention. Do not enable CAPTCHA-required Auth until the client sends the provider token.
+
+This source review did not access or modify a Supabase project. No production database changes or deployment were made.
+
+### Hardening rollout for `cifra-test`
+
+1. **Read-only question inventory:** In `cifra-test`, run the query below and review each category's eligible count and overlapping exclusion reasons. Missing URLs and dates are reported but are not blockers. Dated questions without a category policy, future or expired dates, and malformed non-NULL URLs remain ineligible. The query is read-only.
+
+   ```sql
+   with question_policy as (
+     select questions.*,
+       policy.max_age_days,
+       challenge_clock.today
+     from public.questions as questions
+     left join public.question_verification_policy as policy
+       on policy.category = questions.category
+     cross join (
+       select (clock_timestamp() at time zone 'Europe/Zagreb')::date as today
+     ) as challenge_clock
+   ), classified as (
+     select question_policy.*,
+       (
+         active
+         and not is_demo
+         and verification_status = 'verified'
+         and price_type <> 'illustrative'
+         and actual_price > 0
+         and currency = 'EUR'
+         and nullif(btrim(source_name), '') is not null
+         and (
+           source_url is null
+           or source_url ~ '^https?://[^[:space:]]+$'
+         )
+         and (
+           verification_date is null
+           or (
+             verification_date <= today
+             and max_age_days is not null
+             and verification_date >= today - max_age_days
+           )
+         )
+       ) as eligible
+     from question_policy
+   )
+   select
+     category,
+     count(*) as total_questions,
+     count(*) filter (where eligible) as eligible_questions,
+     count(*) filter (where not active) as inactive_excluded,
+     count(*) filter (where is_demo) as demo_excluded,
+     count(*) filter (where verification_status <> 'verified') as not_verified_excluded,
+     count(*) filter (where price_type = 'illustrative') as illustrative_excluded,
+     count(*) filter (where nullif(btrim(source_name), '') is null) as missing_source_name_excluded,
+     count(*) filter (
+       where source_url is not null
+         and source_url !~ '^https?://[^[:space:]]+$'
+     ) as malformed_url_excluded,
+     count(*) filter (
+       where verification_date is not null
+         and max_age_days is null
+     ) as dated_without_policy_excluded,
+     count(*) filter (
+       where verification_date is not null
+         and max_age_days is not null
+         and verification_date > today
+     ) as future_date_excluded,
+     count(*) filter (
+       where verification_date is not null
+         and max_age_days is not null
+         and verification_date < today - max_age_days
+     ) as expired_date_excluded,
+     count(*) filter (where actual_price <= 0) as nonpositive_price_excluded,
+     count(*) filter (where currency <> 'EUR') as non_eur_excluded,
+     count(*) filter (where source_url is null) as missing_url_allowed,
+     count(*) filter (where verification_date is null) as missing_date_allowed
+   from classified
+   group by category
+   order by category;
    ```
 
-### Manual smoke test
+   Exclusion-reason counts intentionally overlap: a row may fail multiple eligibility checks. The eligible count applies all checks together.
 
-- Start a challenge as a guest. Confirm no account is required and refresh mid-game, including after revealing an answer, to confirm progress and the revealed state are restored.
-- Register with an email/password. If confirmation is enabled, follow the email link, then sign in.
-- Complete all five questions. Confirm each answer is accepted once and the result page reports that the result and streak synchronized.
-- In an authenticated challenge, answer one or more questions, refresh, then continue. Repeat with a second tab/device: accepted guesses and scores should resume from server progress, and attempts from both tabs must not replace an already accepted answer.
-- Go offline after answering and refresh or continue locally; reconnect and return/focus the tab. Pending local answers should be retried and reconciled with server-accepted answers.
-- Wait across Europe/Zagreb midnight with a partially completed challenge. The old progress should remain archived on the original device, and a new daily challenge should be offered.
-- Sign out and confirm the account's progress is no longer shown as guest progress; guest data remains stored separately on that device.
-- Sign in to the same account in another browser/device. Confirm the completed result and streak appear in Statistics and today's completed result is restored.
-- Test password recovery using the link in the sign-in dialog. Confirm the recovery link returns to the same allowed site origin.
-- Turn off the network while playing as a guest. The current guest experience should continue using local storage.
+2. **Auth dashboard:** Enable Anonymous Sign-Ins and Email/Password; confirm Site URL and exact redirect URLs. Keep CAPTCHA disabled until the client submits a Turnstile token. Apply conservative provider-supported rate limits and monitor sign-in failures; an initial operational target is no more than 10 anonymous account creations per IP per hour, then tune against shared-network false positives and real traffic.
+3. **Deferred abuse controls:** Cloudflare Turnstile and advanced anonymous-account abuse prevention are not part of this Phase 4 completion. The client does not send a CAPTCHA token; do not require one in Supabase Auth until a matching client flow is implemented and tested. Anonymous-user retention/cleanup remains an operator responsibility.
+4. **Migration window:** For `cifra-test`, verify migration history first. Since Phase 4 and Phase 5.11 are already applied, apply only `20261201130000_phase5_12_relax_verified_question_metadata.sql`, once. Do not edit or rerun Phase 2/3/4/5.11 or any already-applied migration. This migration only replaces `get_today_challenge()`; it does not edit questions, published challenges, historical results, grants or frontend gameplay security.
+5. **Post-migration read-only checks:** The project owner reports that the database diagnostic checks passed in `cifra-test`. For another environment, verify migration history, mode settings, RPC grants, direct table privileges and legacy/raw RPC revocations independently. Before switching to verified mode, review the diagnostic counts and ensure dated questions have category freshness policies; undated questions remain owner-attested.
+6. **SQL regressions:** The project owner reports that `phase4_secure_guest_gameplay.sql` passed in `cifra-test`. After applying Phase 5.12, run [`phase5_12_verified_question_metadata.sql`](./supabase/tests/phase5_12_verified_question_metadata.sql), then [`phase5_12_verified_question_generation_integration.sql`](./supabase/tests/phase5_12_verified_question_generation_integration.sql) in the SQL Editor. The integration script derives a transaction-scoped copy of the deployed selector, changing only its date source to generate on an unused test date; it creates disposable fixtures, verifies NULL metadata snapshots and the insufficient-candidate failure, and ends with `ROLLBACK`. Neither script changes the existing published challenge or commits fixtures. Never run regression scripts against production.
+7. **Deferred concurrency testing—not passed:** The sequential regression does not demonstrate concurrent serialization. Additional two-session PostgreSQL testing was deliberately deferred; do not describe concurrency guarantees as empirically verified.
+8. **Browser checks:** The project owner reports all 10 manual browser scenarios passed, including refresh/hydration, guest and registered play, account transitions, ownership restrictions, timeout handling and completed results. Browser claims do not guarantee replay prevention across cleared storage, profiles, devices or multiple accounts.
+9. **Rollback limits:** A migration failure before commit should roll back transactionally. After commit, do not restore the old frontend or manually delete Phase 4 objects: historical rows, snapshots, claims and grants may already be in use. Prefer a forward corrective migration. Old untimed current-day attempts cannot be retroactively given server deadlines.
 
-### Staged stability rollout
-
-Run the stability changes as separate stages; do not apply every SQL file in one batch:
-
-Use the Supabase SQL Editor for this staged rollout. A CLI command that applies all pending migrations may also apply Stage C before Stage B has been verified.
-
-1. **Stage A — additive database changes:** apply `20261124100000_stability_and_question_rotation.sql`. This adds answer persistence/progress RPCs and the improved question rotation. It deliberately does not install the result-insert trigger, so the currently deployed frontend can continue using the existing final-result RPC.
-2. **Stage B — frontend:** deploy the updated frontend only after Stage A succeeds. Verify sequential answer recording, refresh recovery, and a completed result in a disposable Supabase project. Keep the previous frontend deployment available for rollback while Stage C has not been applied.
-3. **Transition window:** ask users to refresh open CIFRA tabs so they load the updated frontend. Keep Stage C unapplied until Stage B is verified and users have had time to refresh or finish their current-day attempts. Inactive old tabs cannot be reliably detected. Old clients continue to have the existing Phase 2 final-result behavior during this window; that is a temporary compatibility period, not an added permanent bypass.
-4. **Stage C — strict enforcement:** only after Stage B is verified, manually run [`20261124110000_enforce_sequential_game_results.sql`](./supabase/migrations/20261124110000_enforce_sequential_game_results.sql). It requires all five sequential server-accepted answers before a new result can be inserted. The legacy final-result call without those answer rows will then be rejected.
-
-**Existing user recovery:** existing completed results are not updated or invalidated; the trigger applies only to new inserts. Legacy unfinished attempts have no server answer rows to backfill, and the progress RPC cannot reconstruct them. An unfinished old tab may fail to submit after Stage C. Refresh that same browser into the updated app while the challenge is still current; its locally saved guesses are replayed in order through the answer RPCs, after which result submission can finish. If all five answers had already been accepted by the server before a refresh, the updated app can finalize from that saved progress. Old unsynchronized guesses are device-local and cannot be recovered on another device until uploaded. As before, an unfinished challenge cannot be submitted after its Europe/Zagreb date expires.
-
-**Failure recovery:** Stage A is transactional; if it fails, do not deploy Stage B and resolve the SQL error before retrying. If Stage B fails while Stage C is still unapplied, roll back to the prior frontend; the old result flow remains available. Stage C is a separate transaction and should be applied only after verification. If a defect is found after Stage C commits, prefer a forward frontend/database fix; do not roll back to the legacy frontend, whose result submissions are intentionally blocked by the trigger.
-
-### Security and integrity verification
-
-Run these checks against a disposable Supabase project; do not use a production account or production results for destructive experiments. Apply Stage A before testing its new RPCs. Validate strict result-insert enforcement only after applying Stage C.
-
-- **Concurrent daily challenge creation:** before the first authenticated call for a Zagreb date, issue several simultaneous `get_today_challenge` RPC calls from separate authenticated clients. All successful responses should contain the same challenge ID and the same five question IDs. Confirm the database has exactly five `challenge_questions` rows at positions 1–5 for that challenge, and that it is published only after those rows and price snapshots exist. The function takes a transaction-scoped advisory lock for initialization; later reads do not need that lock.
-- **Price snapshot immutability:** record the five `actual_price_snapshot` values, then change an assigned row's `questions.actual_price` in the disposable database. A result submitted afterward should still use the recorded snapshots. Direct changes to assignments of a published challenge should fail. Restore or discard the disposable project afterward.
-- **Scoring and single submission:** start a challenge through the app and submit all five answers. Compare the returned per-question scores with the existing exponential scoring rule (`round(1000 * exp(-4 * relative_error))`, capped at 1,000). Repeat the exact `submit_daily_result` RPC with the same date, guesses, and attempt token: it should return the original result with `duplicate = true`, without changing statistics. A different token or a second attempt/result for that user and challenge must not create another result.
-- **Attempt checks:** try submitting with no token, a modified token, malformed or non-five-element guesses, more than two decimal places, and a guess above the allowed maximum; each must fail. A valid attempt submitted within 10 seconds should fail with the too-soon error and may be retried with the same token after the wait. Attempts expire 24 hours after first creation (and only accept that Zagreb day's result). Reopening issues an additional token for the existing attempt; it does not invalidate tokens held by another tab or device, and does not reset the attempt start time.
-- **Refresh, tabs, and devices:** begin an authenticated challenge, answer part of it, and reload the same tab; accepted answers should be restored from the database, and a valid token should be available or renewed. Open a second tab/device and sign in; it should restore accepted progress. Submit the same answer concurrently from two tabs with different guesses: only the first accepted answer should be retained, and the other tab should reconcile to it. Complete from either context; duplicate result submission must not double-count.
-- **Sequential answer validation:** on a disposable account, attempt question positions out of order, change a previously accepted guess, and submit a result before all five answers are recorded; each invalid attempt should fail. A same-position retry with the same guess should be idempotent and return the saved score.
-- **Question rotation:** inspect several consecutive published days and confirm each has five distinct questions, prioritizes never-used questions, avoids yesterday's questions when alternatives exist, then prefers least-recently-used questions with appearance count as a tie-breaker, while retaining category diversity.
-- **Actual question generation:** run [`daily_question_rotation_generation.sql`](./supabase/tests/daily_question_rotation_generation.sql) in a fresh disposable project with all migrations applied and no challenge for today or the previous four Zagreb dates. Run it once in `demo` mode and again in `verified` mode by changing the mode setting at the top. It calls the real `get_today_challenge()` function and rolls back all fixtures.
-- **Security and result integrity:** replace the two example UUIDs in [`database_security_result_integrity.sql`](./supabase/tests/database_security_result_integrity.sql) with IDs of fresh disposable Auth users, then run it in `cifra-test`. It rolls back attempts, tokens, answers, results, and statistics. It checks catalog privileges, RLS configuration, cross-user progress through the RPC, answer ordering/immutability, Stage C enforcement, and duplicate statistics. Because SQL Editor runs as the database owner, also perform the manual REST-client checks below with real anonymous and authenticated sessions.
-- **Access restrictions:** from an anonymous client, confirm the challenge, attempt, progress, answer, and result RPCs are denied. From an authenticated client, confirm direct reads/writes of `questions`, `daily_challenges`, `challenge_questions`, `challenge_attempts`, `challenge_attempt_tokens`, and `challenge_attempt_answers` are denied; reads of profiles, results, and statistics should return only the signed-in user's rows. The security-definer RPCs should be executable only by `authenticated`.
-- **Live role isolation:** SQL Editor claim settings do not equal an actual Supabase JWT. In a separate browser session signed out, call each protected RPC and attempt a protected-table write; both should be denied. Sign in as test user A, submit one answer, then sign in as test user B in another private window and call `get_daily_attempt_progress(today)`; it should return no answers from A. A direct query to A's results/statistics must return no rows for B.
-
-**Anti-cheat limitation:** each token is server-generated and hashed at rest; multiple unexpired tokens can coexist for the same attempt, so opening the challenge in another tab/device does not invalidate a token already in use. The attempt also has a minimum elapsed time, expiry, atomic consumption, and duplicate protection. After Stage C, the server requires ordered, server-recorded answers and idempotent retries, but this proves only that an authenticated client submitted the RPCs—not that a human answered each question in the UI. A determined account owner can automate them, and the current React bundle contains illustrative question data and prices for guest play, so a technically capable player can inspect them. These protections do not make results cheat-proof. Hiding prices would require changing the shared guest-data architecture and still cannot fully prevent automation by a user controlling their own browser.
-
-**Unfinished-day policy:** the database accepts attempts only for the current Europe/Zagreb challenge date. The app preserves expired unfinished progress in the local archive and starts the next day's challenge at midnight, but it does not offer a way to resume or submit yesterday's archived attempt. Do not assume unfinished progress can be carried across days or devices.
-
-### Cloudflare Pages
-
-After local testing, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the Cloudflare Pages project's **Settings → Environment variables** for Production and, if you use branch previews, Preview. These `VITE_` values are included in the public browser bundle, so use only the project URL and publishable key—never a secret or `service_role` key. Build with `npm run build` and use `dist` as the output directory. Save variable changes and trigger a new build; Vite reads them at build time.
-
-Do not deploy until the migration and authentication settings have been manually configured and the local smoke tests pass. No database migration or deployment is performed by this repository's build.
+Anonymous-account retention should be a separately reviewed policy: retain accounts with historical results unless an approved anonymization design preserves those records. A conservative cleanup candidate is an inactive anonymous account older than 90 days with no result and no active attempt, selected by dry-run report and removed in reviewed batches only. No cleanup job is implemented or should be enabled automatically.
 
 ## Deployment
 
-The project can be deployed to Cloudflare Pages or another static-hosting provider. Build command: `npm run build`. Output directory: `dist`.
+Cloudflare Pages (or another static host): build command `npm run build`, output directory `dist`. Set only `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for the relevant environment. Do not deploy until the Phase 4 migration, Auth settings, question source configuration and `cifra-test` checks are complete.

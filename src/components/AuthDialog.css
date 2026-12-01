@@ -32,8 +32,8 @@
 }
 
 .auth-tabs button.selected {
-  border-bottom: 2px solid var(--lime);
-  color: var(--lime);
+  border-bottom: 2px solid var(--store-gold, #c6a15b);
+  color: #173d2a;
 }
 
 .auth-form {
@@ -44,7 +44,7 @@
 .auth-form label {
   display: grid;
   gap: 7px;
-  color: #dce5dc;
+  color: #314633;
   font-size: 11px;
   font-weight: 700;
 }
@@ -53,14 +53,14 @@
   width: 100%;
   height: 48px;
   padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  background: #061f23;
-  color: var(--ink);
+  border: 1px solid rgba(79, 63, 37, .44);
+  border-radius: 3px;
+  background: #fff8e8;
+  color: #203d2a;
 }
 
 .auth-form input:focus {
-  border-color: var(--lime);
+  border-color: #426448;
 }
 
 .auth-form .primary {
@@ -70,7 +70,7 @@
 .text-button {
   min-height: 40px;
   padding: 12px 0 0;
-  color: var(--teal);
+  color: #315b3b;
   text-align: left;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -86,20 +86,20 @@
 .auth-notice,
 .auth-error {
   padding: 11px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  border: 1px solid rgba(79, 63, 37, .3);
+  border-radius: 3px;
 }
 
 .auth-notice {
-  border-color: rgba(200, 245, 42, .24);
-  background: rgba(200, 245, 42, .07);
-  color: #e2efc2;
+  border-color: rgba(49, 92, 61, .35);
+  background: rgba(49, 92, 61, .08);
+  color: #264b32;
 }
 
 .auth-error {
-  border-color: rgba(255, 154, 143, .28);
-  background: rgba(255, 154, 143, .08);
-  color: #ffb7af;
+  border-color: rgba(165, 45, 32, .36);
+  background: rgba(165, 45, 32, .08);
+  color: #822d22;
 }
 
 .auth-copy,

@@ -1,5 +1,3 @@
-import { questions, type Question } from '../data/questions'
-
 export interface DailyProgress {
   date: string
   challengeId: string | null
@@ -29,15 +27,16 @@ export interface TimedQuestion {
   actualPrice: number | null
   score: number | null
   explanation: string | null
+  sourceName?: string | null
+  sourceUrl?: string | null
 }
 
 export interface TimedDailyProgress {
   date: string
   challengeId: string | null
-  ruleset: 'timed-v1' | 'guest-timed-v1'
+  ruleset: 'timed-v1'
   isDemo: boolean
   questions: TimedQuestion[]
-  guestQuestionIds: string[] | null
   serverRoundTripMs: number
   completed: boolean
   updatedAt: number
@@ -59,6 +58,21 @@ export interface AppState {
   bestScore: number
   totalGames: number
   exactGuesses: number
+}
+
+export function timedGameRedirectTarget(challengeLoading: boolean, hasProgress: boolean, completed: boolean): '/' | '/rezultat' | null {
+  if (challengeLoading) return null
+  if (completed) return '/rezultat'
+  if (!hasProgress) return '/'
+  return null
+}
+
+export function homeChallengePresentation(serverDemo: boolean | null | undefined, challengeLocked: boolean, canStart: boolean) {
+  return {
+    showDemoBadge: serverDemo === true,
+    canShowAttemptDetails: !challengeLocked,
+    startDisabled: challengeLocked || !canStart,
+  }
 }
 
 export const STORAGE_KEY = 'cifra-progress-v1'
@@ -113,6 +127,43 @@ export function formatPrice(value: number) {
   }).format(value)
 }
 
+export function todayDailyEarnings(state: AppState) {
+  const timed = state.timedDaily?.date === state.daily.date ? state.timedDaily : null
+  if (!timed) return 0
+  return timed.questions.reduce((sum, question) =>
+    sum + (question.outcome === 'active' ? 0 : question.score ?? 0), 0)
+}
+
+export function mapSourcePointToViewport(
+  viewportWidth: number,
+  viewportHeight: number,
+  sourceWidth: number,
+  sourceHeight: number,
+  sourceX: number,
+  sourceY: number,
+  objectPositionX = 0.5,
+  objectPositionY = 0.5,
+  fit: 'cover' | 'contain' = 'cover',
+) {
+  const scale = (fit === 'cover' ? Math.max : Math.min)(
+    viewportWidth / sourceWidth,
+    viewportHeight / sourceHeight,
+  )
+  const renderedWidth = sourceWidth * scale
+  const renderedHeight = sourceHeight * scale
+  const cropX = (viewportWidth - renderedWidth) * objectPositionX
+  const cropY = (viewportHeight - renderedHeight) * objectPositionY
+  return {
+    x: cropX + sourceX * scale,
+    y: cropY + sourceY * scale,
+    renderedWidth,
+    renderedHeight,
+    scale,
+    offsetX: cropX,
+    offsetY: cropY,
+  }
+}
+
 export function parseGuess(raw: string) {
   const trimmed = raw.trim()
   if (!/^\d+(?:[.,]\d{1,2})?$/.test(trimmed)) return null
@@ -127,229 +178,31 @@ export function scoreGuess(guess: number, actual: number) {
 
 export const TIMED_QUESTION_DURATION_MS = 20_000
 
-export function createGuestTimedDaily(
-  daily: DailyProgress,
-  isDemo: boolean,
-  now = Date.now(),
-): TimedDailyProgress {
-  const firstQuestion = createGuestTimedQuestion(daily.questionIds[0], 1, now)
-  return {
-    date: daily.date,
-    challengeId: daily.challengeId,
-    ruleset: 'guest-timed-v1',
-    isDemo,
-    questions: [firstQuestion],
-    guestQuestionIds: [...daily.questionIds],
-    serverRoundTripMs: 0,
-    completed: false,
-    updatedAt: now,
-  }
-}
-
-export function createGuestTimedQuestion(questionId: string, position: number, now = Date.now()): TimedQuestion {
-  const question = getQuestions([questionId])[0]
-  if (!question) throw new Error('Timed guest question is unavailable.')
-  return {
-    position,
-    questionId: question.id,
-    question: question.question,
-    itemName: question.itemName,
-    category: question.category,
-    unit: question.unit,
-    location: question.location,
-    outcome: 'active',
-    startedAt: new Date(now).toISOString(),
-    deadlineAt: new Date(now + TIMED_QUESTION_DURATION_MS).toISOString(),
-    serverNow: null,
-    guess: null,
-    actualPrice: null,
-    score: null,
-    explanation: null,
-  }
-}
-
-export function startGuestTimedQuestion(progress: TimedDailyProgress, now = Date.now()): TimedDailyProgress {
-  const previous = progress.questions[progress.questions.length - 1]
-  const position = progress.questions.length + 1
-  if (progress.ruleset !== 'guest-timed-v1' || !previous || previous.outcome === 'active'
-    || position > 5 || !progress.guestQuestionIds || progress.guestQuestionIds.length !== 5) {
-    throw new Error('The next guest question cannot be started yet.')
-  }
-  return {
-    ...progress,
-    questions: [...progress.questions, createGuestTimedQuestion(progress.guestQuestionIds[position - 1], position, now)],
-    updatedAt: now,
-  }
-}
-
-export function resolveGuestTimedAnswer(
-  progress: TimedDailyProgress,
-  position: number,
-  guess: number,
-  now = Date.now(),
-): TimedDailyProgress {
-  const question = progress.questions[position - 1]
-  if (progress.ruleset !== 'guest-timed-v1' || !question || question.position !== position
-    || question.outcome !== 'active' || now >= Date.parse(question.deadlineAt)) {
-    throw new Error('This timed guest question is no longer accepting answers.')
-  }
-  const actualPrice = getQuestions([question.questionId])[0]?.actualPrice
-  if (actualPrice === undefined) throw new Error('Timed guest question price is unavailable.')
-  return {
-    ...progress,
-    questions: progress.questions.map((current, index) => index === position - 1
-      ? { ...current, outcome: 'answered', guess, actualPrice, score: scoreGuess(guess, actualPrice), explanation: getQuestions([current.questionId])[0].explanation }
-      : current),
-    updatedAt: now,
-  }
-}
-
-export function resolveGuestTimedTimeout(
-  progress: TimedDailyProgress,
-  position: number,
-  now = Date.now(),
-): TimedDailyProgress {
-  const question = progress.questions[position - 1]
-  if (progress.ruleset !== 'guest-timed-v1' || !question || question.position !== position
-    || question.outcome !== 'active' || now < Date.parse(question.deadlineAt)) {
-    throw new Error('This timed guest question has not expired.')
-  }
-  const localQuestion = getQuestions([question.questionId])[0]
-  if (!localQuestion) throw new Error('Timed guest question price is unavailable.')
-  return {
-    ...progress,
-    questions: progress.questions.map((current, index) => index === position - 1
-      ? { ...current, outcome: 'timed_out', guess: null, actualPrice: localQuestion.actualPrice, score: 0, explanation: localQuestion.explanation }
-      : current),
-    updatedAt: now,
-  }
-}
-
-export function completeGuestTimedDaily(state: AppState, progress: TimedDailyProgress, now = Date.now()): AppState {
-  if (progress.ruleset !== 'guest-timed-v1' || progress.questions.length !== 5
-    || progress.questions.some(question => question.outcome === 'active'
-      || question.actualPrice === null || question.score === null)) {
-    throw new Error('All five timed guest questions must be resolved before completion.')
-  }
-  if (state.daily.completed && state.daily.date === progress.date) {
-    return { ...state, timedDaily: { ...progress, completed: true, updatedAt: now } }
-  }
-  if (!progress.guestQuestionIds || progress.guestQuestionIds.length !== 5) {
-    throw new Error('Timed guest question order is unavailable.')
-  }
-
-  const guesses = progress.questions.map(question => question.guess)
-  const scores = progress.questions.map(question => question.score)
-  const actualPrices = progress.questions.map(question => question.actualPrice as number)
-  const total = scores.reduce<number>((sum, score) => sum + (score ?? 0), 0)
-  const exact = progress.questions.filter(question => question.outcome === 'answered'
-    && question.guess === question.actualPrice).length
-  const answered = progress.questions.filter(question => question.outcome === 'answered')
-  const averageError = answered.length
-    ? answered.reduce((sum, question) => sum + Math.abs((question.guess ?? 0) - (question.actualPrice ?? 0))
-      / (question.actualPrice ?? 1), 0) / answered.length * 100
-    : null
-  const last = state.history[state.history.length - 1]
-  const currentStreak = calculateStreak(last?.date ?? null, progress.date, state.currentStreak)
-  const history = state.history.some(entry => entry.date === progress.date)
-    ? state.history
-    : [...state.history, {
-        date: progress.date,
-        score: total,
-        accuracy: averageError === null ? null : 100 - Math.min(100, averageError),
-        exact,
-      }].slice(-30)
-  const completedDaily: DailyProgress = {
-    ...state.daily,
-    date: progress.date,
-    challengeId: progress.challengeId,
-    questionIds: [...progress.guestQuestionIds],
-    actualPrices,
-    guesses,
-    scores,
-    index: 4,
-    revealed: false,
-    completed: true,
-    updatedAt: now,
-  }
-
-  return {
-    ...state,
-    version: 3,
-    daily: completedDaily,
-    timedDaily: { ...progress, completed: true, updatedAt: now },
-    currentStreak,
-    bestStreak: Math.max(state.bestStreak, currentStreak),
-    totalGames: history.length === state.history.length ? state.totalGames : state.totalGames + 1,
-    totalPoints: history.length === state.history.length ? state.totalPoints : state.totalPoints + total,
-    bestScore: Math.max(state.bestScore, total),
-    exactGuesses: history.length === state.history.length ? state.exactGuesses : state.exactGuesses + exact,
-    history,
-  }
-}
-
 export function remainingTimerMs(deadlineMs: number, nowMs: number) {
   return Math.max(0, deadlineMs - nowMs)
 }
 
-function hash(input: string) {
-  let result = 2166136261
-  for (let index = 0; index < input.length; index++) {
-    result ^= input.charCodeAt(index)
-    result = Math.imul(result, 16777619)
-  }
-  return result >>> 0
-}
-
-function mulberry32(seed: number) {
-  return () => {
-    let value = seed += 0x6D2B79F5
-    value = Math.imul(value ^ value >>> 15, value | 1)
-    value ^= value + Math.imul(value ^ value >>> 7, value | 61)
-    return ((value ^ value >>> 14) >>> 0) / 4294967296
-  }
-}
-
 export function selectDailyQuestions(date: string, questionHistory: QuestionHistoryEntry[] = []): string[] {
-  const random = mulberry32(hash(`cifra-${date}`))
-  const previousDate=questionHistory.reduce((latest,entry)=>entry.date>latest?entry.date:latest,'')
-  const previousIds=new Set(questionHistory.find(entry=>entry.date===previousDate)?.questionIds??[])
-  const alternatives=questions.filter(question=>!previousIds.has(question.id))
-  const candidates=alternatives.length>=5?alternatives:questions
-  const appearances=new Map<string,number>()
-  const lastAppearance=new Map<string,string>()
-  for(const entry of questionHistory){
-    for(const id of entry.questionIds){
-      appearances.set(id,(appearances.get(id)??0)+1)
-      lastAppearance.set(id,entry.date)
-    }
-  }
-  const randomOrder=new Map(candidates.map(question=>[question.id,random()]))
-  const ranked=[...candidates].sort((a,b)=>
-    (appearances.get(a.id)??0)-(appearances.get(b.id)??0)
-    ||(lastAppearance.get(a.id)??'').localeCompare(lastAppearance.get(b.id)??'')
-    ||(randomOrder.get(a.id)??0)-(randomOrder.get(b.id)??0),
-  )
-
-  const selected: Question[] = []
-  const usedCategories = new Set<string>()
-  for (const question of ranked) {
-    if (selected.length === 5) break
-    if (!usedCategories.has(question.category)) {
-      selected.push(question)
-      usedCategories.add(question.category)
-    }
-  }
-  for (const question of ranked) {
-    if (selected.length === 5) break
-    if (!selected.includes(question)) selected.push(question)
-  }
-  return selected.slice(0, 5).map(question => question.id)
+  void questionHistory
+  return Array.from({ length: 5 }, (_, index) => `server-pending-${date}-${index + 1}`)
 }
 
 export function getQuestions(ids: string[]) {
-  return ids.map(id => questions.find(question => question.id === id))
-    .filter((question): question is Question => Boolean(question))
+  return ids.map(id => ({
+    id,
+    question: 'Pitanje nije dostupno bez veze sa serverom.',
+    itemName: '',
+    category: '',
+    actualPrice: 0,
+    currency: 'EUR' as const,
+    unit: '',
+    location: '',
+    image: '',
+    explanation: '',
+    source: '',
+    lastUpdated: '',
+    difficulty: 'medium' as const,
+  }))
 }
 
 export function newDaily(date: string, questionIds?: string[], challengeId: string | null = null, questionHistory: QuestionHistoryEntry[] = []): DailyProgress {
@@ -358,7 +211,7 @@ export function newDaily(date: string, questionIds?: string[], challengeId: stri
     date,
     challengeId,
     questionIds: [...selectedQuestionIds],
-    actualPrices: getQuestions(selectedQuestionIds).map(question => question.actualPrice),
+    actualPrices: Array(5).fill(0),
     index: 0,
     guesses: Array(5).fill(null),
     scores: Array(5).fill(null),
@@ -374,7 +227,6 @@ function normalizeDaily(value: unknown): DailyProgress | null {
   if (typeof daily.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(daily.date)
     || !Array.isArray(daily.questionIds) || daily.questionIds.length !== 5
     || daily.questionIds.some(id => typeof id !== 'string')
-    || getQuestions(daily.questionIds).length !== 5
     || new Set(daily.questionIds).size !== 5
     || !Array.isArray(daily.guesses) || daily.guesses.length !== 5
     || !Array.isArray(daily.scores) || daily.scores.length !== 5
@@ -391,7 +243,7 @@ function normalizeDaily(value: unknown): DailyProgress | null {
     actualPrices: Array.isArray(daily.actualPrices) && daily.actualPrices.length === 5
       && daily.actualPrices.every(price => typeof price === 'number' && Number.isFinite(price) && price > 0)
       ? [...daily.actualPrices]
-      : getQuestions(daily.questionIds).map(question => question.actualPrice),
+      : Array(5).fill(0),
     index: daily.index ?? 0,
     guesses: [...daily.guesses],
     scores: [...daily.scores],
@@ -406,7 +258,7 @@ function normalizeTimedDaily(value: unknown): TimedDailyProgress | null {
   const progress = value as Partial<TimedDailyProgress>
   const timedQuestions = Array.isArray(progress.questions) ? progress.questions : null
   if (typeof progress.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(progress.date)
-    || (progress.ruleset !== 'timed-v1' && progress.ruleset !== 'guest-timed-v1')
+    || progress.ruleset !== 'timed-v1'
     || !timedQuestions || timedQuestions.length > 5
     || !Number.isFinite(progress.serverRoundTripMs) || (progress.serverRoundTripMs ?? -1) < 0
     || !timedQuestions.every((question, index) => question && question.position === index + 1
@@ -422,16 +274,13 @@ function normalizeTimedDaily(value: unknown): TimedDailyProgress | null {
       && (question.actualPrice === null || (typeof question.actualPrice === 'number' && Number.isFinite(question.actualPrice) && question.actualPrice > 0))
       && (question.score === null || (Number.isInteger(question.score) && question.score >= 0 && question.score <= 1000))
       && (question.explanation === null || typeof question.explanation === 'string')
+      && (question.sourceName === undefined || question.sourceName === null || typeof question.sourceName === 'string')
+      && (question.sourceUrl === undefined || question.sourceUrl === null || typeof question.sourceUrl === 'string')
       && (question.outcome === 'active'
         ? question.guess === null && question.actualPrice === null && question.score === null && question.explanation === null
         : question.outcome === 'answered'
           ? question.guess !== null && question.actualPrice !== null && question.score !== null
           : question.guess === null && question.actualPrice !== null && question.score === 0))
-    || (progress.ruleset === 'timed-v1' && progress.guestQuestionIds !== null)
-    || (progress.guestQuestionIds !== null && progress.guestQuestionIds !== undefined && (!Array.isArray(progress.guestQuestionIds)
-      || progress.guestQuestionIds.length !== 5 || progress.guestQuestionIds.some(id => typeof id !== 'string')))
-    || (progress.ruleset === 'guest-timed-v1' && (!progress.guestQuestionIds
-      || getQuestions(progress.guestQuestionIds).length !== 5 || new Set(progress.guestQuestionIds).size !== 5))
     || timedQuestions.filter(question => question.outcome === 'active').length > 1
     || timedQuestions.some((question, index) => question.outcome === 'active' && index !== timedQuestions.length - 1)) {
     return null
@@ -446,7 +295,6 @@ function normalizeTimedDaily(value: unknown): TimedDailyProgress | null {
     ruleset: progress.ruleset,
     isDemo: Boolean(progress.isDemo),
     questions: timedQuestions.map(question => ({ ...question })),
-    guestQuestionIds: progress.guestQuestionIds ? [...progress.guestQuestionIds] : null,
     serverRoundTripMs: progress.serverRoundTripMs ?? 0,
     completed: Boolean(progress.completed),
     updatedAt: typeof progress.updatedAt === 'number' ? progress.updatedAt : 0,
@@ -489,8 +337,8 @@ export function loadState(storageKey = STORAGE_KEY, today = croatiaDateKey()): A
     const timedDaily = normalizeTimedDaily(saved.timedDaily)
     const questionHistory = Array.isArray(saved.questionHistory)
       ? saved.questionHistory.filter(entry=>entry&&/^\d{4}-\d{2}-\d{2}$/.test(entry.date)&&Array.isArray(entry.questionIds))
-        .map(entry=>({date:entry.date,questionIds:entry.questionIds.filter(id=>typeof id==='string'&&questions.some(question=>question.id===id))}))
-        .filter(entry=>entry.questionIds.length===5)
+        .map(entry=>({date:entry.date,questionIds:entry.questionIds.filter(id=>typeof id==='string')}))
+        .filter(entry=>entry.questionIds.length===5&&new Set(entry.questionIds).size===5)
       : []
     if (daily.date !== today && (daily.completed||daily.guesses.some(guess => guess !== null))) {
       if(!questionHistory.some(entry=>entry.date===daily.date))questionHistory.push({date:daily.date,questionIds:daily.questionIds})

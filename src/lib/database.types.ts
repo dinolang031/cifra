@@ -10,7 +10,7 @@ export interface Database {
         Relationships: []
       }
       questions: {
-        Row: { id: string; question: string; item_name: string; category: string; actual_price: number; currency: string; unit: string; location: string; image_url: string | null; explanation: string | null; verification_status: string; is_demo: boolean; active: boolean }
+        Row: { id: string; question: string; item_name: string; category: string; actual_price: number; currency: string; unit: string; location: string; image_url: string | null; explanation: string | null; source_name: string | null; source_url: string | null; verification_date: string | null; verification_status: 'verified' | 'needs-review' | 'expired' | 'unverified'; is_demo: boolean; price_type: 'regular' | 'promotional' | 'loyalty' | 'online-only' | 'discounted' | 'delivery-app' | 'illustrative' | 'average' | 'advertised-minimum'; is_promotional: boolean; active: boolean }
         Insert: never
         Update: never
         Relationships: []
@@ -22,7 +22,7 @@ export interface Database {
         Relationships: []
       }
       challenge_questions: {
-        Row: { challenge_id: string; question_id: string; position: number }
+        Row: { challenge_id: string; question_id: string; position: number; actual_price_snapshot: number; currency_snapshot: string; is_demo_snapshot: boolean; verification_status_snapshot: string; question_text_snapshot: string | null; item_name_snapshot: string | null; category_snapshot: string | null; unit_snapshot: string | null; location_snapshot: string | null; explanation_snapshot: string | null; source_name_snapshot: string | null; source_url_snapshot: string | null; verification_date_snapshot: string | null; price_type_snapshot: string | null; is_promotional_snapshot: boolean | null }
         Insert: never
         Update: never
         Relationships: []
@@ -40,7 +40,13 @@ export interface Database {
         Relationships: []
       }
       game_results: {
-        Row: { id: string; user_id: string; challenge_id: string; challenge_date: string; total_score: number; guesses: (number | null)[]; question_scores: number[]; exact_guesses: number; average_error_percent: number | null; completed_at: string }
+        Row: { id: string; user_id: string; challenge_id: string; challenge_date: string; total_score: number; guesses: (number | null)[]; question_scores: number[]; exact_guesses: number; average_error_percent: number | null; completed_at: string; leaderboard_eligible: boolean; competitive_disqualified: boolean }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      challenge_attempts: {
+        Row: { id: string; user_id: string; challenge_id: string; challenge_date: string; started_at: string; expires_at: string; submitted_at: string | null; ruleset: 'untimed-v1' | 'timed-v1'; leaderboard_eligible: boolean; competitive_disqualified: boolean }
         Insert: never
         Update: never
         Relationships: []
@@ -55,18 +61,20 @@ export interface Database {
     Views: Record<string, never>
     Functions: {
       get_public_timed_gameplay_enabled: { Args: Record<string, never>; Returns: boolean }
-      get_today_challenge: { Args: Record<string, never>; Returns: { challenge_id: string; challenge_date: string; question_ids: string[]; is_demo: boolean }[] }
       get_today_game_mode: { Args: { p_challenge_date: string }; Returns: { timed_enabled: boolean; challenge_id: string; challenge_date: string; is_demo: boolean; attempt_ruleset: 'untimed-v1' | 'timed-v1' | null; has_result: boolean }[] }
-      start_daily_attempt: { Args: { p_challenge_date: string }; Returns: { attempt_token: string; challenge_id: string; challenge_date: string }[] }
-      get_daily_attempt_progress: { Args: { p_challenge_date: string }; Returns: { guesses: number[]; question_scores: number[]; actual_prices: number[]; answered_count: number }[] }
-      submit_daily_answer: { Args: { p_challenge_date: string; p_question_position: number; p_guess: number; p_attempt_token: string }; Returns: { question_position: number; accepted_guess: number; actual_price: number; question_score: number; duplicate: boolean }[] }
-      submit_daily_result: { Args: { p_challenge_date: string; p_guesses: number[]; p_attempt_token: string }; Returns: { result_id: string; total_score: number; question_scores: number[]; exact_guesses: number; average_error_percent: number; current_streak: number; best_streak: number; duplicate: boolean }[] }
-      start_timed_daily_attempt: { Args: { p_challenge_date: string }; Returns: { attempt_token: string; question_position: number; question_id: string; question_text: string; item_name: string; category: string; unit: string; location: string; outcome: 'active' | 'answered' | 'timed_out'; started_at: string; deadline_at: string; server_now: string; guess: number | null; actual_price: number | null; question_score: number | null; explanation: string | null; duplicate: boolean }[] }
-      get_timed_attempt_progress: { Args: { p_challenge_date: string }; Returns: { question_position: number; question_id: string; question_text: string; item_name: string; category: string; unit: string; location: string; outcome: 'active' | 'answered' | 'timed_out'; started_at: string; deadline_at: string; server_now: string; guess: number | null; actual_price: number | null; question_score: number | null; explanation: string | null; duplicate: boolean }[] }
-      start_timed_question: { Args: { p_challenge_date: string; p_question_position: number; p_attempt_token: string }; Returns: { question_position: number; question_id: string; question_text: string; item_name: string; category: string; unit: string; location: string; outcome: 'active' | 'answered' | 'timed_out'; started_at: string; deadline_at: string; server_now: string; guess: number | null; actual_price: number | null; question_score: number | null; explanation: string | null; duplicate: boolean }[] }
-      submit_timed_answer: { Args: { p_challenge_date: string; p_question_position: number; p_guess: number; p_attempt_token: string }; Returns: { question_position: number; question_id: string; question_text: string; item_name: string; category: string; unit: string; location: string; outcome: 'active' | 'answered' | 'timed_out'; started_at: string; deadline_at: string; server_now: string; guess: number | null; actual_price: number | null; question_score: number | null; explanation: string | null; duplicate: boolean }[] }
-      expire_timed_question: { Args: { p_challenge_date: string; p_question_position: number; p_attempt_token: string }; Returns: { question_position: number; question_id: string; question_text: string; item_name: string; category: string; unit: string; location: string; outcome: 'active' | 'answered' | 'timed_out'; started_at: string; deadline_at: string; server_now: string; guess: number | null; actual_price: number | null; question_score: number | null; explanation: string | null; duplicate: boolean }[] }
-      submit_timed_daily_result: { Args: { p_challenge_date: string; p_attempt_token: string }; Returns: { result_id: string; total_score: number; question_scores: number[]; guesses: (number | null)[]; exact_guesses: number; average_error_percent: number | null; current_streak: number; best_streak: number; duplicate: boolean }[] }
+      phase4_create_browser_claim: { Args: Record<string, never>; Returns: Json }
+      phase4_rotate_browser_claim: { Args: { p_claim_id: string; p_current_token: string; p_force?: boolean }; Returns: Json }
+      phase4_revoke_browser_claim: { Args: { p_claim_id: string }; Returns: boolean }
+      phase4_authorize_browser_claim_handoff: { Args: { p_claim_id: string }; Returns: string }
+      phase4_bind_browser_claim: { Args: { p_claim_token: string; p_handoff_token?: string | null }; Returns: boolean }
+      phase4_prepare_browser_attempt: { Args: { p_challenge_date: string; p_claim_token: string }; Returns: boolean }
+      phase4_start_timed_daily_attempt: { Args: { p_challenge_date: string; p_claim_token: string }; Returns: { attempt_token: string; question_position: number; question_id: string; question_text: string; item_name: string; category: string; unit: string; location: string; outcome: 'active' | 'answered' | 'timed_out'; started_at: string; deadline_at: string; server_now: string; guess: number | null; actual_price: number | null; question_score: number | null; explanation: string | null; duplicate: boolean }[] }
+      phase4_get_timed_attempt_progress: { Args: { p_challenge_date: string; p_claim_token: string }; Returns: { question_position: number; question_id: string; question_text: string; item_name: string; category: string; unit: string; location: string; outcome: 'active' | 'answered' | 'timed_out'; started_at: string; deadline_at: string; server_now: string; guess: number | null; actual_price: number | null; question_score: number | null; explanation: string | null; duplicate: boolean }[] }
+      phase4_start_timed_question: { Args: { p_challenge_date: string; p_question_position: number; p_attempt_token: string; p_claim_token: string }; Returns: { question_position: number; question_id: string; question_text: string; item_name: string; category: string; unit: string; location: string; outcome: 'active' | 'answered' | 'timed_out'; started_at: string; deadline_at: string; server_now: string; guess: number | null; actual_price: number | null; question_score: number | null; explanation: string | null; duplicate: boolean }[] }
+      phase4_submit_timed_answer: { Args: { p_challenge_date: string; p_question_position: number; p_guess: number; p_attempt_token: string; p_claim_token: string }; Returns: { question_position: number; question_id: string; question_text: string; item_name: string; category: string; unit: string; location: string; outcome: 'active' | 'answered' | 'timed_out'; started_at: string; deadline_at: string; server_now: string; guess: number | null; actual_price: number | null; question_score: number | null; explanation: string | null; duplicate: boolean }[] }
+      phase4_expire_timed_question: { Args: { p_challenge_date: string; p_question_position: number; p_attempt_token: string; p_claim_token: string }; Returns: { question_position: number; question_id: string; question_text: string; item_name: string; category: string; unit: string; location: string; outcome: 'active' | 'answered' | 'timed_out'; started_at: string; deadline_at: string; server_now: string; guess: number | null; actual_price: number | null; question_score: number | null; explanation: string | null; duplicate: boolean }[] }
+      phase4_submit_timed_daily_result: { Args: { p_challenge_date: string; p_attempt_token: string; p_claim_token: string }; Returns: { result_id: string; total_score: number; question_scores: number[]; guesses: (number | null)[]; exact_guesses: number; average_error_percent: number | null; current_streak: number; best_streak: number; duplicate: boolean }[] }
+      phase5_get_storefront_lock_state: { Args: { p_challenge_date: string; p_claim_token: string }; Returns: { lock_status: string }[] }
     }
     Enums: Record<string, never>
     CompositeTypes: Record<string, never>

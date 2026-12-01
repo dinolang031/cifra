@@ -1,0 +1,298 @@
+:root {
+  --store-forest: #153b28;
+  --store-forest-deep: #0c2a1d;
+  --store-cream: #f3e4c1;
+  --store-red: #a52d20;
+  --store-wood: #805033;
+  --store-gold: #c6a15b;
+}
+
+.app-shell-home {
+  width: 100%;
+  height: 100vh;
+  height: 100svh;
+  height: 100dvh;
+  min-height: 100svh;
+  overflow: hidden;
+  background: #d6bd91;
+}
+
+.home.storefront-home {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  align-items: stretch;
+  justify-content: flex-start;
+  overflow: hidden;
+  padding: 0;
+  background: #c7a77a;
+  color: var(--store-forest);
+}
+
+.home.storefront-home::before { display: none; }
+
+.store-scene {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #b99c73;
+}
+
+.store-scene-artwork {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #b99c73;
+}
+
+.store-scene-picture,
+.store-open-picture {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.store-scene-image,
+.store-open-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+}
+
+.store-open-picture {
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .12s ease-out;
+}
+
+.store-open-picture.is-visible { opacity: 1; }
+
+.store-scene-shade {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(247, 226, 182, .04), transparent 28%, transparent 85%, rgba(42, 34, 24, .12));
+  animation: storefront-window-glow 7s ease-in-out infinite alternate;
+}
+
+.store-artwork-overlay {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.store-sign-open,
+.store-sign-closed {
+  font-family: Georgia, "Times New Roman", serif;
+  letter-spacing: 0;
+  paint-order: normal;
+  white-space: pre;
+}
+
+.store-sign-open { fill: #153b28; }
+.store-sign-closed { fill: #8f3027; }
+
+.store-plaque-debug rect,
+.store-plaque-debug line,
+.store-plaque-debug circle {
+  fill: none;
+  stroke: #ff00d4;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.store-plaque-debug circle { fill: #ff00d4; }
+
+.store-scene-overlays {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  pointer-events: none;
+}
+
+.store-door-hotspot {
+  position: absolute;
+  isolation: isolate;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.store-door-hotspot::before {
+  position: absolute;
+  z-index: -1;
+  inset: -10% -12%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(255, 195, 106, .28), rgba(255, 173, 74, .08) 42%, transparent 75%);
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s ease;
+}
+
+.store-door-hotspot:hover:not(:disabled)::before { opacity: 1; }
+.store-door-hotspot:disabled { cursor: default; }
+.store-door-hotspot:focus-visible { outline: 3px solid #fff0b7; outline-offset: 4px; }
+
+.store-completed-notice-object {
+  overflow: visible;
+  pointer-events: auto;
+}
+
+.store-completed-notice-object > div {
+  width: 100%;
+  height: 100%;
+}
+
+.store-completed-notice {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 12px 10px 9px;
+  border: 1px solid #a48a5c;
+  border-radius: 1px;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 17px, rgba(89, 73, 45, .035) 18px 19px),
+    linear-gradient(135deg, #fff4d8, #e9d8b2 48%, #f8edce);
+  box-shadow: 0 3px 5px rgba(26, 19, 12, .38), inset 0 0 0 2px rgba(255,255,255,.52);
+  color: #23442f;
+  cursor: pointer;
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.06;
+  text-align: center;
+  text-shadow: none;
+}
+
+.store-completed-notice::before {
+  position: absolute;
+  top: -5px;
+  left: calc(50% - 13px);
+  width: 26px;
+  height: 9px;
+  border: 1px solid rgba(146, 119, 72, .35);
+  background: rgba(231, 211, 165, .82);
+  content: "";
+  transform: rotate(-2deg);
+}
+
+.store-notice-heading {
+  max-width: 100%;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.store-notice-label {
+  color: #56533e;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.store-notice-earnings {
+  color: #173c29;
+  font-family: "Courier New", monospace;
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.store-notice-action {
+  margin-top: 2px;
+  padding: 3px 8px;
+  border-top: 1px solid rgba(35, 68, 47, .28);
+  border-bottom: 1px solid rgba(35, 68, 47, .28);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.store-notice-tomorrow {
+  color: #625a43;
+  font-size: 10px;
+  font-style: italic;
+}
+
+.store-completed-notice:hover { filter: brightness(1.035); }
+.store-completed-notice:focus-visible { outline: 3px solid #fff0b7; outline-offset: 3px; }
+
+.storefront-home .store-completed-notice-object {
+  pointer-events: auto;
+}
+
+.storefront-home .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.storefront-home :focus-visible { outline-color: #fff0b7; outline-offset: 3px; }
+
+@media (max-width: 900px) {
+  .store-scene-artwork::after {
+    position: absolute;
+    z-index: 0;
+    top: 175vw;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: url("/scenes/optimized/store-mobile-asphalt.jpg") center top / 100% auto no-repeat;
+    content: "";
+    pointer-events: none;
+  }
+
+  .store-scene-picture,
+  .store-open-picture {
+    overflow: hidden;
+    background: transparent;
+  }
+
+  .store-scene-picture { z-index: 1; }
+  .store-open-picture { z-index: 2; }
+
+  .store-scene-image,
+  .store-open-image {
+    object-fit: contain;
+    object-position: center top;
+  }
+
+  .store-scene-shade { z-index: 3; }
+  .store-artwork-overlay { z-index: 4; }
+  .store-scene-overlays { z-index: 5; }
+}
+
+@keyframes storefront-window-glow {
+  from { opacity: .8; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .store-scene-shade { animation: none; }
+  .store-open-picture,
+  .store-door-hotspot::before { transition: none; }
+}

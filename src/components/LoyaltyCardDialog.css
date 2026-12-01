@@ -1,0 +1,188 @@
+.loyalty-backdrop {
+  z-index: 55;
+  padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+.modal.loyalty-modal {
+  width: min(590px, 100%);
+  max-height: min(850px, calc(100dvh - 40px));
+  overflow: auto;
+  padding: 26px clamp(20px, 4vw, 36px) 25px;
+  border: 9px solid #5b3e27;
+  border-radius: 5px;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 29px, rgba(91, 72, 43, .06) 30px 31px),
+    repeating-linear-gradient(90deg, rgba(97, 72, 38, .018) 0 1px, transparent 1px 7px),
+    linear-gradient(140deg, #fff5dd, #eee0bf 55%, #f8edcf);
+  box-shadow: 0 0 0 2px #c6a15b, 0 18px 50px rgba(16, 11, 7, .52), inset 0 0 0 2px rgba(255,255,255,.55);
+  color: #233d2c;
+}
+
+.loyalty-card-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: start;
+  gap: 12px;
+  margin-bottom: 19px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid rgba(112, 82, 44, .45);
+}
+
+.loyalty-dialog-brand {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.loyalty-dialog-brand strong {
+  color: #173d29;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: .14em;
+  line-height: 1;
+}
+
+.loyalty-dialog-brand span {
+  color: #8c3226;
+  font-family: "Courier New", monospace;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .15em;
+}
+
+.loyalty-close {
+  display: inline-flex;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #9c7848;
+  border-radius: 3px;
+  background: rgba(255,255,255,.45);
+  color: #533d28;
+  cursor: pointer;
+}
+
+.loyalty-close:hover { border-color: #9c3427; color: #842b21; }
+.loyalty-owner-label { margin: 0 0 4px; color: #79603b; font-family: "Courier New", monospace; font-size: 9px; font-weight: 900; letter-spacing: .14em; }
+.modal.loyalty-modal h2 { margin: 0; color: #193e2a; font-family: Georgia, "Times New Roman", serif; font-size: clamp(24px, 5vw, 32px); overflow-wrap: anywhere; }
+
+.loyalty-highest-title {
+  display: flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 7px;
+  margin: 7px 0 15px;
+  color: #5e4d32;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.loyalty-highest-title svg { flex: 0 0 auto; color: #997337; }
+
+.loyalty-lifetime {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 14px;
+  padding: 13px 15px;
+  border: 1px solid rgba(119, 85, 43, .45);
+  background: linear-gradient(120deg, rgba(255, 249, 229, .86), rgba(226, 207, 165, .62));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.65);
+}
+
+.loyalty-lifetime span { color: #735733; font-family: "Courier New", monospace; font-size: 9px; font-weight: 900; letter-spacing: .1em; }
+.loyalty-lifetime strong { color: #153b28; font-family: "Courier New", monospace; font-size: clamp(24px, 6vw, 32px); font-variant-numeric: tabular-nums; }
+
+.loyalty-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin: 0;
+}
+
+.loyalty-stat {
+  min-width: 0;
+  padding: 9px 10px;
+  border-bottom: 1px solid rgba(111, 81, 42, .3);
+  background: rgba(255, 249, 228, .42);
+}
+
+.loyalty-stat dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #625037;
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+.loyalty-stat dt svg { flex: 0 0 auto; color: #8f632e; }
+.loyalty-stat dd { overflow-wrap: anywhere; margin: 6px 0 0; color: #1d452f; font-family: Georgia, "Times New Roman", serif; font-size: 17px; font-weight: 900; }
+.loyalty-data-note { margin: 12px 0 0; color: #594c37; font-size: 12px; }
+
+.loyalty-username-section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(111, 81, 42, .42);
+}
+
+.loyalty-username-section form { display: grid; gap: 7px; }
+.loyalty-username-section label { color: #53462f; font-size: 11px; font-weight: 800; }
+.loyalty-username-input-row { display: flex; gap: 8px; }
+.loyalty-username-input-row input { min-width: 0; min-height: 44px; flex: 1; padding: 0 11px; border: 1px solid #9d8255; border-radius: 2px; background: rgba(255, 252, 238, .88); color: #203d2b; }
+.loyalty-username-input-row button,
+.loyalty-edit-username {
+  min-height: 44px;
+  padding: 0 13px;
+  border: 1px solid #315a3d;
+  border-radius: 2px;
+  background: #204832;
+  color: #fff3d4;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 850;
+}
+
+.loyalty-username-section small { color: #66583f; font-size: 10px; }
+.loyalty-username-input-row button:disabled { cursor: wait; opacity: .7; }
+.loyalty-edit-username { border-color: #9c7848; background: #f2e3bf; color: #563b25; }
+
+.loyalty-dialog-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; margin-top: 16px; }
+.loyalty-dialog-actions .primary { display: inline-flex; min-height: 46px; align-items: center; justify-content: center; }
+
+.loyalty-signout {
+  display: inline-flex;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 14px;
+  border: 1px solid #8e6e44;
+  background: #f2e3bf;
+  color: #563b25;
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.loyalty-signout:hover:not(:disabled) { background: #e4d0a2; }
+.loyalty-signout:disabled { cursor: wait; opacity: .7; }
+.loyalty-success { color: #24523a; font-size: 12px; }
+.loyalty-modal :focus-visible { outline: 3px solid #a52a1c; outline-offset: 3px; }
+
+@media (max-width: 520px) {
+  .loyalty-backdrop { align-items: center; padding: max(12px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+  .loyalty-modal { width: 100%; max-height: calc(100dvh - 24px); padding: 20px 15px 20px; border-width: 7px; }
+  .loyalty-stat-grid { gap: 5px; }
+  .loyalty-stat { padding: 8px 7px; }
+  .loyalty-stat dt { font-size: 10px; }
+  .loyalty-stat dd { font-size: 15px; }
+  .loyalty-dialog-actions { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loyalty-modal { scroll-behavior: auto; }
+}
